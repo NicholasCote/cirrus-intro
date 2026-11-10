@@ -682,3 +682,10 @@ a `x.y.z` tag push) or `:latest` (on `main`).
 kubectl is the one with a rule attached: it must match the CIRRUS control plane
 minor and must not lead it. The clusters are upgraded roughly quarterly, so bump
 it after an upgrade lands, never in anticipation of one.
+
+`PET_COMMIT` follows `ms-python.vscode-python-envs`, which is not pinned: the
+Python extension pulls in whatever Open VSX has newest. Open VSX only carries the
+universal build, which leaves out the `pet` interpreter locator, so the image
+builds it from source. When the python-envs directory under
+`/opt/cirrus/code-server-extensions` changes version, re-pin `PET_COMMIT` to the
+last commit on `microsoft/python-environment-tools` before that release.

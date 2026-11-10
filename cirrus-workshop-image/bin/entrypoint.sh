@@ -626,6 +626,8 @@ code)
   "python.defaultInterpreterPath": "/opt/venv/bin/python3",
   "python-envs.globalSearchPaths": ["/opt"],
   "jupyter.kernels.excludePythonEnvironments": ["/bin/python3", "/usr/bin/python3"],
+  "python.terminal.activateEnvironment": false,
+  "python-envs.terminal.autoActivationType": "off",
   "jupyter.askForKernelRestart": false,
   "search.followSymlinks": false,
   "telemetry.telemetryLevel": "off"
@@ -662,6 +664,12 @@ SETTINGS
         # kernel picker so a wrong pick is not on offer in the first place. The
         # kernel that should be used, "Python 3 (CIRRUS)", is the kernelspec the
         # image installs to /usr/local/share/jupyter.
+        #
+        # Terminal activation is off because there is nothing to activate:
+        # /opt/venv/bin already leads PATH and VIRTUAL_ENV is set, in every
+        # shell, by /etc/profile.d/cirrus.sh. Left on, the extension resolves
+        # an environment before each new terminal shows its prompt, which is
+        # seconds of waiting for a no-op.
         log "seeded VS Code settings at ${USER_SETTINGS} (dotfiles hidden, as in JupyterLab)"
     fi
 

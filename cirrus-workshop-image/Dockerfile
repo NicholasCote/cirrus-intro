@@ -25,6 +25,14 @@ ARG EXT_K8S_VERSION=1.4.1
 ARG EXT_JUPYTER_VERSION=2025.9.1
 ARG EXT_PYTHON_VERSION=2026.4.0
 
+# pet (python-environment-tools), the native interpreter locator the Python
+# extensions need. Pinned to the last pet commit before the vscode-python-envs
+# release the Python extension pulls in -- currently 1.42.0. That dependency is
+# not pinned: --install-extension takes the newest on Open VSX, so check the
+# python-envs directory name in the image when bumping this. See the `pet` stage.
+ARG RUST_VERSION=1.99
+ARG PET_COMMIT=02dd29e49e3c71d4ec06e1072d6331494a12e01d
+
 FROM ubuntu:${UBUNTU_VERSION} AS tools
 
 ARG KUBECTL_VERSION
@@ -83,6 +91,35 @@ RUN set -eu; \
     mkdir -p /out/code-server; \
     curl -fsSL -o code-server.tgz "https://github.com/coder/code-server/releases/download/v${CODE_SERVER_VERSION}/code-server-${CODE_SERVER_VERSION}-linux-${TARGETARCH}.tar.gz"; \
     tar -xzf code-server.tgz -C /out/code-server --strip-components=1
+
+# ==========================================================================
+# pet -- built from source because nothing ships it for code-server.
+#
+# The Python extensions resolve every interpreter through
+# python-env-tools/bin/pet inside the extension directory. Microsoft bundles it
+# only in the platform-specific VSIX builds on its own marketplace; Open VSX,
+# where code-server installs from, carries the universal builds alone, which
+# leave it out, and the pet repo publishes no binaries. Without it nothing
+# resolves -- "Default interpreter path '/opt/venv/bin/python3' could not be
+# resolved" -- and every new terminal stalls while the extension tries to
+# activate an environment it cannot find.
+# ==========================================================================
+FROM docker.io/library/rust:${RUST_VERSION}-slim-bookworm AS pet
+
+ARG PET_COMMIT
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates git \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN set -eu; \
+    git init -q /src; \
+    cd /src; \
+    git fetch -q --depth 1 https://github.com/microsoft/python-environment-tools.git "${PET_COMMIT}"; \
+    git checkout -q FETCH_HEAD; \
+    cargo build --release --locked --bin pet; \
+    mkdir -p /out; \
+    install -m 0755 -s target/release/pet /out/pet
 
 # ==========================================================================
 # runtime -- the image itself. Single stage: the throwaway `tools` stage above
@@ -228,6 +265,18 @@ RUN set -eu; \
         --install-extension "ms-toolsai.jupyter@${EXT_JUPYTER_VERSION}"; \
     rm -rf /tmp/build-code-user-data; \
     chmod -R a+rX "${CIRRUS_SYS_EXTENSIONS_DIR}"
+
+# The interpreter locator the universal Python extension builds leave out; see
+# the `pet` stage. python-envs looks for it in its own directory first, so it
+# goes there. The extension directory carries the version, hence the glob, and
+# the test fails the build if the extension ever stops being pulled in.
+COPY --from=pet /out/pet /tmp/pet
+RUN set -eu; \
+    envs_dir="$(ls -d "${CIRRUS_SYS_EXTENSIONS_DIR}"/ms-python.vscode-python-envs-* | head -1)"; \
+    test -d "$envs_dir"; \
+    install -D -m 0755 /tmp/pet "${envs_dir}/python-env-tools/bin/pet"; \
+    rm -f /tmp/pet; \
+    "${envs_dir}/python-env-tools/bin/pet" --help >/dev/null
 
 # --------------------------------------------------------------------------
 # JupyterLab settings shipped with the image.
