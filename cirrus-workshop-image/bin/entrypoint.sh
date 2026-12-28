@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# CIRRUS workshop entrypoint.  Usage: entrypoint.sh {jupyter|code}
+# CIRRUS workshop entrypoint.  Usage: entrypoint.sh {jupyter|code|learn}
 #
-# Both apps share this image and this entrypoint. The common bootstrap runs
+# Every mode shares this image and this entrypoint. The common bootstrap runs
 # first -- runtime uid, home isolation, kubeconfig -- and then the requested
 # server is exec'd so it becomes PID 1 and gets the pod's signals directly.
 
@@ -18,11 +18,12 @@ warn() { printf '%s: WARNING: %s\n' "$PROG" "$*" >&2; }
 
 usage() {
     cat >&2 <<USAGE
-usage: entrypoint.sh {jupyter|code}
+usage: entrypoint.sh {jupyter|code|learn}
        entrypoint.sh bootstrap [command...]
 
   jupyter     JupyterLab   (OOD app: CIRRUS Workshop (Jupyter))
   code        code-server  (OOD app: CIRRUS Workshop (VS Code))
+  learn       a Markdown lesson beside a terminal (/opt/cirrus/learn)
 
   bootstrap   Run the common bootstrap only -- runtime uid, home isolation,
               kubeconfig -- then exec command... if one was given, or print a
@@ -34,7 +35,7 @@ USAGE
 
 MODE="${1:-}"
 case "$MODE" in
-    jupyter|code|bootstrap) shift ;;
+    jupyter|code|learn|bootstrap) shift ;;
     ""|-h|--help) usage; exit 2 ;;
     *) printf '%s: ERROR: unknown mode: %s\n' "$PROG" "$MODE" >&2; usage; exit 2 ;;
 esac
@@ -491,7 +492,7 @@ bootstrap)
     ;;
 esac
 
-# Both servers are exec'd below, so they take over this PID -- which is the one
+# Every server is exec'd below, so it takes over this PID -- which is the one
 # the watcher is told to stop once nobody has been connected for an hour.
 /usr/local/bin/cirrus-idle-watch "$$" &
 
@@ -697,5 +698,27 @@ SETTINGS
     fi
 
     exec /opt/code-server/bin/code-server "${args[@]}" "$CIRRUS_WORKDIR"
+    ;;
+
+learn)
+    # A small FastAPI app: the lesson on the left, a terminal on the right. It
+    # is served through OOD's /rnode/ proxy, which strips the prefix, and every
+    # URL the page uses is relative -- so BASE_URL plays no part and there is no
+    # init container for it. See /opt/cirrus/learn/app.py.
+    #
+    # Its one terminal is "$SHELL" -l in CIRRUS_WORKDIR, with this environment:
+    # the shell resolved above, the session KUBECONFIG, and the isolation
+    # variables -- the same as the other editors' terminals.
+    export CIRRUS_LEARN_DIR="${CIRRUS_LEARN_DIR:-${CIRRUS_WORKDIR}}"
+    if [ ! -d "$CIRRUS_LEARN_DIR" ]; then
+        warn "CIRRUS_LEARN_DIR=${CIRRUS_LEARN_DIR} does not exist; the lesson list will be empty"
+    fi
+    log "learn: lessons from ${CIRRUS_LEARN_DIR}, terminal ${SHELL} -l in ${CIRRUS_WORKDIR}"
+
+    exec /opt/cirrus/learn-venv/bin/python -m uvicorn app:app \
+        --app-dir /opt/cirrus/learn \
+        --host 0.0.0.0 \
+        --port "${PORT}" \
+        --no-access-log
     ;;
 esac

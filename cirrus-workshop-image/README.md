@@ -1,11 +1,13 @@
 # CIRRUS workshop image
 
-One container image behind two Open OnDemand apps:
+One container image behind the CIRRUS Workshop Open OnDemand app, in one of
+three modes chosen on its form:
 
-| OOD app | entrypoint arg | server |
-| --- | --- | --- |
-| CIRRUS Workshop (Jupyter) | `jupyter` | JupyterLab |
-| CIRRUS Workshop (VS Code) | `code` | code-server |
+| form choice | entrypoint arg | server | OOD proxy |
+| --- | --- | --- | --- |
+| JupyterLab | `jupyter` | JupyterLab | `/node/` |
+| VS Code | `code` | code-server | `/rnode/` |
+| Learn (test) | `learn` | the lesson + terminal app in `learn/` | `/rnode/` |
 
 It carries the Kubernetes tooling for the workshop labs, pre-pointed at the
 `mlc1` cluster and the user's own `ood-<user>` namespace, using the Capsule OIDC
@@ -109,6 +111,8 @@ in the Dockerfile exist for local testing and CI only.
 | `CIRRUS_CONTENT_BRANCH` | `main` | branch of it to pull |
 | `CIRRUS_START_PAGE` | `README.md` | the main page, relative to `CIRRUS_WORKDIR` |
 | `CIRRUS_PULL_CONTENT` | `1` | `0` skips the pull and leaves `CIRRUS_WORKDIR` alone |
+| `CIRRUS_LEARN_DIR` | `$CIRRUS_WORKDIR` | `learn` mode only: where the lessons (notebooks and Markdown) are read from. `/opt/cirrus/learn-demo` shows the demo lessons |
+| `IMG` | unset | the session's own image, which the lessons deploy. The notebooks' setup cell works it out with kubectl when it is unset; `submit.yml.erb` sets it for `learn` mode |
 
 `CIRRUS_KUBECONFIG_SRC` has no `ENV` default in the Dockerfile because it
 depends on `$HOME`, which is only known at runtime; the scripts default it.
@@ -541,6 +545,113 @@ gesturing at, and they are all sourced from the NCAR HPC documentation and
 <https://cirrus.k8s.ucar.edu/>. They are the lines to re-check when that
 documentation changes.
 
+## Learn mode
+
+`entrypoint.sh learn` runs the same bootstrap as the other modes, without
+changes: nss_wrapper, home isolation, the content pull, `cirrus-kubeconfig-init`,
+`$SHELL` resolution, and the idle watcher. It then execs a small FastAPI app
+(`learn/app.py`, installed at `/opt/cirrus/learn`, run from its own venv at
+`/opt/cirrus/learn-venv` so none of it ends up in the notebook kernel's
+environment) on `0.0.0.0:$CIRRUS_PORT`.
+
+The page shows the lesson on the left and a terminal on the right. The terminal
+is xterm.js, vendored into `static/vendor/` at build time, talking to a pty in
+the container over a websocket.
+
+**Proxy.** It is served through `/rnode/`, which strips the prefix. Every URL the
+page uses (`static/…`, `api/…`, `ws/term`) is relative with no leading slash, and
+the page switches lessons with the fragment (`#lesson=02-check.md&at=anchor`), so
+it never moves below the prefix root. It works under any prefix as a result.
+`CIRRUS_BASE_URL` plays no part, and there is no init container for this mode.
+
+**Terminal.** There is one per session: `$SHELL -l` in `$CIRRUS_WORKDIR`,
+inheriting the bootstrap's environment, so `/etc/profile.d/cirrus.sh` and the
+kubeconfig guard apply as they do in the editors' terminals. It is not tied to
+the websocket:
+
+- A page reload reattaches to the same shell and replays the last 256 KB of
+  output.
+- Several tabs share the shell, and the most recent resize wins.
+- After `exit`, the next key starts a new shell.
+
+The device-code sign-in prompt from kubectl appears in this terminal like any
+other output.
+
+**Lessons.** The lessons are read from `$CIRRUS_LEARN_DIR`, which defaults to
+`$CIRRUS_WORKDIR`: the material nbgitpuller pulls, the same files the editors
+open. The start page (`$CIRRUS_START_PAGE`, `README.md`) comes first, then files
+named `<number>-*.ipynb` or `<number>-*.md` in numeric order. If a lesson exists
+as both, the `.md` is listed. Each title is the first `# ` heading, the same rule
+`cirrus-intro` uses, except that a `# comment` inside a code block is not taken
+for a heading. Lessons are rendered with markdown-it (CommonMark plus tables)
+and sanitized with nh3.
+
+Notebooks are rendered as they are, with no conversion step and no Markdown
+edition to keep in step. A lesson edited in JupyterLab or VS Code shows up on the
+next page load. Markdown cells render as written, outputs are not shown (the
+workshop notebooks are committed without any), and code cells become blocks:
+
+| notebook cell | in the app |
+| --- | --- |
+| `%%bash` (or `%%sh`) | a bash block with the magic removed: **Run** and **Copy** |
+| `%%bash` whose first line is `# norun` | **Copy** only |
+| only `!command` lines | a bash block with the `!` removed |
+| the workshop's Python setup cell | its shell equivalent, **Run** and **Copy**: `cd` into the lesson's directory and set `IMG` |
+| any other Python cell | **Copy**, marked "run in JupyterLab" |
+
+The setup cell needs that translation. In the kernel, every `%%bash` cell
+inherits the directory and `IMG` that the setup cell sets, but a terminal would
+not. It is recognised by its `os.chdir(here|workdir)` and `CIRRUS_WORKDIR`, and a
+`here = workdir / 'k8s'` line picks the subdirectory. Python cells that do
+anything else are shown, not translated.
+
+The renderer rewrites some links:
+
+- Links between lessons are rewritten to fragments the page routes on, so
+  navigation stays in the app. A link to `01-x.ipynb` reaches `01-x.md` if that
+  is what is listed, and the other way round.
+- `#anchor` links and GitHub-style heading ids keep working.
+- Other relative links and images are served from the lesson directory by
+  `api/file`, which refuses paths outside that directory.
+
+Two conventions add interactive parts on top of plain Markdown. Both still read
+normally on GitHub:
+
+| in the lesson | in the app |
+| --- | --- |
+| ` ```bash ` fenced block | **Run** (types the block into the terminal as a bracketed paste and presses Enter) and **Copy** |
+| ` ```bash norun ` | **Copy** only, for watches, interactive commands and `<placeholders>` |
+| ` ```bash ` containing a `<placeholder>` (outside a heredoc) | **Copy** only, `norun` or not. Run as written it is a syntax error |
+| any other fenced block | **Copy** |
+| a line `:::check N` on its own | **Check**, which runs `cirrus-check N` and shows its output and pass/fail inline in the lesson, not in the terminal |
+
+The check's output is streamed back as it runs. The first kubectl call of a
+session may be a device-code sign-in, and streaming means that prompt shows up
+in the lesson pane while it waits, instead of after the 300 s timeout.
+
+**Demo.** `learn-demo/` (installed at `/opt/cirrus/learn-demo`) holds a start
+page and two lessons that exercise all of the above, and `labs/lab90.sh` is the
+matching `cirrus-check 90` hook. It checks for a file that lesson 2 has you
+create, so it passes or fails on the lesson's own step and not on the state of
+the cluster. 90 keeps it clear of the real lab numbers. Set
+`CIRRUS_LEARN_DIR=/opt/cirrus/learn-demo` to use them in place of the material.
+
+```bash
+# locally, at http://localhost:8888/, with the real material
+docker run --rm -p 8888:8080 --user 54321:54321 -e HOME=/tmp/cirrus/home \
+  -e CIRRUS_CONTENT_REPO=https://github.com/NicholasCote/cirrus-intro-content \
+  -e CIRRUS_SKIP_CLUSTER_CHECKS=1 cirrus-workshop:dev learn
+
+# the demo lessons instead
+docker run --rm -p 8888:8080 --user 54321:54321 -e HOME=/tmp/cirrus/home \
+  -e CIRRUS_LEARN_DIR=/opt/cirrus/learn-demo -e CIRRUS_SKIP_CLUSTER_CHECKS=1 \
+  cirrus-workshop:dev learn
+```
+
+The lessons' code is bash (`%%bash` cells), and the terminal is the user's
+`$SHELL`. zsh copes with almost all of it. tcsh does not, so learn mode is best
+used with bash or zsh.
+
 ## Home directory isolation
 
 `$HOME` is the user's GLADE home, shared with Casper and Derecho. A wheel
@@ -631,6 +742,9 @@ lab_checks() {
 
 `cirrus-check 3` runs the environment checks and then that file. A lab number
 with no module installed is a failure, not a silent pass.
+
+The modules live in `labs/` in this directory and are installed to
+`/opt/cirrus/labs/`. Only the learn-mode demo's `lab90.sh` is there so far.
 
 ## Vulnerability scanning
 

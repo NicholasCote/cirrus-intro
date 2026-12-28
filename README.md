@@ -1,7 +1,8 @@
 # CIRRUS Workshop
 
-An Open OnDemand app that launches a Kubernetes workshop session — JupyterLab or
-VS Code, chosen on the form — plus the container image it runs.
+An Open OnDemand app that launches a Kubernetes workshop session — JupyterLab,
+VS Code, or the lesson-plus-terminal **Learn** mode (a test version), chosen on
+the form — plus the container image it runs.
 
 **The repository root is the OOD app root.** OOD looks for `manifest.yml`,
 `form.yml`, `submit.yml.erb` and `template/` there and nowhere else; nested in a
@@ -30,7 +31,7 @@ OOD ships two proxies and they are **not** interchangeable:
 | proxy | behaviour | who needs it |
 | --- | --- | --- |
 | `/node/HOST/PORT/` | forwards the whole path, prefix included | JupyterLab, told the prefix via `CIRRUS_BASE_URL_FILE` |
-| `/rnode/HOST/PORT/` | strips the prefix | code-server, which has no base-path setting and emits relative roots |
+| `/rnode/HOST/PORT/` | strips the prefix | code-server, which has no base-path setting and emits relative roots; and the Learn app, whose page uses only relative URLs |
 
 Cross them and the session comes up **blank** rather than erroring.
 
@@ -40,7 +41,9 @@ has the connection info and the keys of `<pod>-secret`, nothing else.
 is why the editor is shown on the card but cannot be read by the button.)
 
 So `add-proxy-to-secret` writes `proxy=node|rnode` into the pod's Secret, which
-the kubernetes adapter surfaces to the view. If that key is ever missing the view
+the kubernetes adapter surfaces to the view. It also writes `mode=jupyter|code|learn`,
+which is used only to label the `/rnode/` button "VS Code" or "Learn". A session
+without it gets the VS Code label. If that key is ever missing the view
 offers both buttons with an explanation rather than raising and leaving the user
 no way in.
 

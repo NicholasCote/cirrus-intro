@@ -1,6 +1,6 @@
 <%- editor = user_context["editor"].to_s -%>
 <%- shell  = user_context["login_shell"].to_s -%>
-**Editor:** <%= editor == "code" ? "VS Code" : "JupyterLab" %>
+**Editor:** <%= { "code" => "VS Code", "learn" => "Learn (lesson + terminal)" }.fetch(editor, "JupyterLab") %>
 <%- unless shell.empty? -%>
  &middot; **Shell:** `<%= File.basename(shell) %>`
 <%- end -%>

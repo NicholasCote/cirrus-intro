@@ -1,2 +1,5 @@
 # The workshop material is the notebooks under cirrus-workshop-image/content/.
 # They are the source of truth and are committed; nothing here is generated.
+
+# Vendored into the image at build time (Dockerfile, tools stage); never committed.
+cirrus-workshop-image/learn/static/vendor/

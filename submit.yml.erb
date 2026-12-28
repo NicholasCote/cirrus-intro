@@ -7,10 +7,12 @@
   user = OodSupport::User.new
   namespace = "ood-#{user.name}"
 
-  editor_choice = (editor.to_s == "code") ? "code" : "jupyter"
+  editor_choice = %w[code learn].include?(editor.to_s) ? editor.to_s : "jupyter"
   shell_path    = %w[/bin/bash /bin/zsh /bin/tcsh].include?(login_shell.to_s) ? login_shell.to_s : "/bin/bash"
 
-  proxy = (editor_choice == "code") ? "rnode" : "node"
+  # Only Jupyter is told its prefix; code-server and the learn app both expect
+  # it stripped.
+  proxy = (editor_choice == "jupyter") ? "node" : "rnode"
 
   # The form field is the *parent*; the workshop directory is always a
   # cirrus-intro beneath it. OOD remembers the last submitted form values, so a
@@ -58,6 +60,17 @@ script:
         # Written by the add-baseurl-to-cfg init container below.
         CIRRUS_BASE_URL_FILE: "/cirrus-baseurl/<%= base_url_file %>"
 <%- end -%>
+<%- if editor_choice == "learn" -%>
+
+        # Learn mode reads the pulled material in CIRRUS_WORKDIR, notebooks
+        # included. Its demo lessons are in the image: set
+        # CIRRUS_LEARN_DIR=/opt/cirrus/learn-demo to see those instead.
+        #
+        # IMG is what the notebooks' setup cell otherwise works out with a
+        # kubectl call -- this pod's own image -- so a learn-mode terminal has it
+        # from the start, signed in or not.
+        IMG: "<%= workshop_img %>"
+<%- end -%>
       port: 8080
       cpu: "<%= cpu.to_i %>"
       memory: "<%= memory.to_i %>Gi"
@@ -104,7 +117,7 @@ script:
         command:
           - "/bin/bash"
           - "-c"
-          - "kubectl create secret generic $(hostname)-secret --from-literal=proxy=<%= proxy %> --dry-run=client -o yaml | kubectl apply -f - || true"
+          - "kubectl create secret generic $(hostname)-secret --from-literal=proxy=<%= proxy %> --from-literal=mode=<%= editor_choice %> --dry-run=client -o yaml | kubectl apply -f - || true"
 <%- if editor_choice == "jupyter" -%>
       - name: "add-baseurl-to-cfg"
         image: "<%= workshop_img %>"

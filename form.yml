@@ -14,11 +14,14 @@ attributes:
     widget: select
     label: "Editor"
     help: |
-      Both give you a terminal with the same tools; pick whichever you would
-      rather write files in.
+      All three give you a terminal with the same tools. JupyterLab and VS Code
+      are editors; pick whichever you would rather write files in. **Learn**
+      (test version) is a lesson beside a terminal, with buttons that run each
+      command and check your work.
     options:
       - ["JupyterLab", "jupyter"]
       - ["VS Code", "code"]
+      - ["Learn (lesson + terminal, test)", "learn"]
 
   login_shell:
     widget: select

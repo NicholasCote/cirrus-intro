@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CIRRUS Workshop</title>
+<!-- Every URL here is relative, with no leading slash: OOD's /rnode/ proxy
+     strips its prefix, so the page has to work under whatever prefix it is
+     served from. -->
+<link rel="stylesheet" href="static/vendor/xterm.css">
+<link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+<header class="bar">
+  <span class="brand">CIRRUS Workshop<span>Learn</span></span>
+  <button id="prev" class="secondary" type="button" title="Previous lesson">&larr; Prev</button>
+  <select id="picker" aria-label="Lesson"></select>
+  <button id="next" class="secondary" type="button" title="Next lesson">Next &rarr;</button>
+  <span class="spacer"></span>
+  <span id="status" class="status" title="Terminal connection">connecting&hellip;</span>
+</header>
+<main class="split" id="split">
+  <article id="lesson" class="lesson" tabindex="-1"><p class="muted">Loading&hellip;</p></article>
+  <div id="gutter" class="gutter" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
+  <section class="term-pane"><div id="term"></div></section>
+</main>
+<script src="static/vendor/xterm.js"></script>
+<script src="static/vendor/addon-fit.js"></script>
+<script src="static/app.js"></script>
+</body>
+</html>

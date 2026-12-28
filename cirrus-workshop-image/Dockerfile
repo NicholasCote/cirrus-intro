@@ -19,6 +19,16 @@ ARG PYYAML_VERSION=6.0.3
 ARG KUBERNETES_PY_VERSION=36.0.3
 ARG REQUESTS_VERSION=2.34.2
 
+# learn mode: the lesson + terminal app (learn/app.py), in a venv of its own so
+# none of it lands in the notebook kernel's environment, and the xterm.js it
+# serves, vendored so the page loads nothing from a CDN.
+ARG FASTAPI_VERSION=0.170.0
+ARG UVICORN_VERSION=0.58.0
+ARG MARKDOWN_IT_VERSION=4.4.0
+ARG NH3_VERSION=0.3.8
+ARG XTERM_VERSION=6.0.0
+ARG XTERM_FIT_VERSION=0.11.0
+
 ARG EXT_YAML_VERSION=1.25.2026081408
 ARG EXT_K8S_VERSION=1.4.1
 
@@ -42,6 +52,8 @@ ARG ARGOCD_VERSION
 ARG STERN_VERSION
 ARG YQ_VERSION
 ARG CODE_SERVER_VERSION
+ARG XTERM_VERSION
+ARG XTERM_FIT_VERSION
 
 ARG TARGETARCH=amd64
 
@@ -91,6 +103,16 @@ RUN set -eu; \
     mkdir -p /out/code-server; \
     curl -fsSL -o code-server.tgz "https://github.com/coder/code-server/releases/download/v${CODE_SERVER_VERSION}/code-server-${CODE_SERVER_VERSION}-linux-${TARGETARCH}.tar.gz"; \
     tar -xzf code-server.tgz -C /out/code-server --strip-components=1
+
+# xterm.js and its fit addon for learn mode, from the npm registry tarballs. The
+# UMD builds, so the page needs no bundler: they define Terminal and FitAddon.
+RUN set -eu; \
+    mkdir -p /out/xterm xterm fit; \
+    curl -fsSL "https://registry.npmjs.org/@xterm/xterm/-/xterm-${XTERM_VERSION}.tgz" | tar -xz -C xterm --strip-components=1; \
+    curl -fsSL "https://registry.npmjs.org/@xterm/addon-fit/-/addon-fit-${XTERM_FIT_VERSION}.tgz" | tar -xz -C fit --strip-components=1; \
+    install -m 0644 xterm/lib/xterm.js xterm/css/xterm.css fit/lib/addon-fit.js /out/xterm/; \
+    install -m 0644 xterm/package.json /out/xterm/xterm.package.json; \
+    install -m 0644 fit/package.json /out/xterm/addon-fit.package.json
 
 # ==========================================================================
 # pet -- built from source because nothing ships it for code-server.
@@ -142,6 +164,12 @@ ARG NBGITPULLER_VERSION
 ARG PYYAML_VERSION
 ARG KUBERNETES_PY_VERSION
 ARG REQUESTS_VERSION
+ARG FASTAPI_VERSION
+ARG UVICORN_VERSION
+ARG MARKDOWN_IT_VERSION
+ARG NH3_VERSION
+ARG XTERM_VERSION
+ARG XTERM_FIT_VERSION
 ARG EXT_YAML_VERSION
 ARG EXT_K8S_VERSION
 ARG EXT_JUPYTER_VERSION
@@ -241,6 +269,29 @@ RUN set -eu; \
     # that the spec lives where VS Code can see it, the stock one has to go.
     rm -rf /opt/venv/share/jupyter/kernels/python3; \
     chmod -R a+rX /usr/local/share/jupyter
+
+# --------------------------------------------------------------------------
+# learn mode (entrypoint.sh learn): a lesson beside a terminal. Its own venv,
+# not /opt/venv, so FastAPI and friends never appear in -- or conflict with --
+# the environment the notebooks run in.
+# --------------------------------------------------------------------------
+#
+# --without-pip, installed into by /opt/venv's pip: ensurepip needs the wheels in
+# /usr/share/python-wheels, which the step above deletes. It also leaves no pip
+# here for anyone to `pip install` into the app's environment by accident.
+RUN set -eu; \
+    python3 -m venv --without-pip /opt/cirrus/learn-venv; \
+    /opt/venv/bin/pip --python /opt/cirrus/learn-venv/bin/python install \
+        "fastapi==${FASTAPI_VERSION}" \
+        "uvicorn[standard]==${UVICORN_VERSION}" \
+        "markdown-it-py==${MARKDOWN_IT_VERSION}" \
+        "nh3==${NH3_VERSION}"; \
+    chmod -R a+rX /opt/cirrus/learn-venv
+
+COPY learn/ /opt/cirrus/learn/
+COPY --from=tools /out/xterm/ /opt/cirrus/learn/static/vendor/
+# Demo lessons for learn mode, used with CIRRUS_LEARN_DIR=/opt/cirrus/learn-demo.
+COPY learn-demo/ /opt/cirrus/learn-demo/
 
 # Holds every kernel to the session kubeconfig, as the prompt hook does for
 # terminals. See the file.
@@ -372,6 +423,9 @@ RUN printf '\n# CIRRUS workshop environment (interactive non-login shells)\nif [
 
 COPY --chmod=0755 bin/ /usr/local/bin/
 
+# Per-lab cirrus-check modules (lab<N>.sh). Sourced, not executed.
+COPY --chmod=0644 labs/ /opt/cirrus/labs/
+
 # --------------------------------------------------------------------------
 # Resolved versions, recorded once at build time. cirrus-versions prints this
 # file; `cirrus-versions --check` re-runs each binary and diffs against it.
@@ -396,6 +450,12 @@ RUN set -eu; \
       printf 'pyyaml\t%s\n'       "${PYYAML_VERSION}"; \
       printf 'kubernetes\t%s\n'   "${KUBERNETES_PY_VERSION}"; \
       printf 'requests\t%s\n'     "${REQUESTS_VERSION}"; \
+      printf 'learn:fastapi\t%s\n'        "${FASTAPI_VERSION}"; \
+      printf 'learn:uvicorn\t%s\n'        "${UVICORN_VERSION}"; \
+      printf 'learn:markdown-it-py\t%s\n' "${MARKDOWN_IT_VERSION}"; \
+      printf 'learn:nh3\t%s\n'            "${NH3_VERSION}"; \
+      printf 'learn:xterm\t%s\n'          "${XTERM_VERSION}"; \
+      printf 'learn:addon-fit\t%s\n'      "${XTERM_FIT_VERSION}"; \
       printf 'ext:redhat.vscode-yaml\t%s\n' "${EXT_YAML_VERSION}"; \
       printf 'ext:ms-kubernetes-tools.vscode-kubernetes-tools\t%s\n' "${EXT_K8S_VERSION}"; \
       printf 'ext:ms-python.python\t%s\n' "${EXT_PYTHON_VERSION}"; \

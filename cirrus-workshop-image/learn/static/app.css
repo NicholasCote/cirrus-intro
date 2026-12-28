@@ -1,0 +1,180 @@
+/* CIRRUS workshop, learn mode. The NSF NCAR web look used across the CIRRUS
+   sites (Poppins, NCAR blue on a warm-gray page, light top bar, navy accents),
+   with the same tokens as the Research Pool console. Fonts are served from
+   static/fonts: nothing is loaded from a third party, and every url() here is
+   relative to this stylesheet, so it works under any proxy prefix. */
+
+@font-face { font-family: Poppins; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/poppins-400.woff2) format("woff2"); }
+@font-face { font-family: Poppins; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/poppins-500.woff2) format("woff2"); }
+@font-face { font-family: Poppins; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/poppins-600.woff2) format("woff2"); }
+
+:root {
+  --blue: #0057c2;          /* NCAR blue: links, primary buttons */
+  --blue-dark: #00357a;     /* headings, body text, hover */
+  --blue-light: #42c0ff;
+  --navy: #011837;
+  --yellow: #fdd509;
+  --page: #f1f0ee;          /* warm gray page */
+  --bar: #f8f9fa;           /* top bar */
+  --card: #ffffff;
+  --fg: #00357a;
+  --muted: #5b6b80;
+  --line: #dee2e6;
+  --line-strong: #c0c0bd;
+  --sunken: #f8f9fa;        /* code blocks, table heads */
+  --on-blue: #ffffff;
+  --ok: #1d7a3e;   --ok-bg: #e3f3e8;
+  --bad: #b02a37;  --bad-bg: #fbe5e7;
+  --shadow: 0 1px 2px rgba(1, 24, 55, 0.06), 0 2px 8px rgba(1, 24, 55, 0.05);
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace;
+  --term-bg: #011837;       /* the terminal is navy in both schemes */
+  --split: 50%;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --blue: #6aa8ff; --blue-dark: #cfe0ff; --navy: #e6edf7;
+    --page: #0b1626; --bar: #10203a; --card: #13243f;
+    --fg: #e6edf7; --muted: #9fb0c8; --line: #24395a; --line-strong: #2e4870; --sunken: #0e1d33;
+    --on-blue: #06142a;
+    --ok: #6fd39a;   --ok-bg: #12321f;
+    --bad: #ff8a95;  --bad-bg: #3d1a20;
+    --shadow: none;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  display: flex; flex-direction: column;
+  background: var(--page); color: var(--fg);
+  font: 400 15px/1.6 Poppins, Arial, sans-serif;
+}
+a { color: var(--blue); text-underline-offset: 2px; }
+a:hover { color: var(--blue-dark); }
+:focus-visible { outline: 3px solid var(--blue-light); outline-offset: 2px; }
+
+/* --- top bar ------------------------------------------------------------- */
+.bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 20px; background: var(--bar);
+  border-bottom: 1px solid var(--line-strong);
+}
+.brand {
+  display: flex; flex-direction: column; margin-right: 16px;
+  color: var(--blue); font-size: 1.25rem; font-weight: 600; line-height: 1.15;
+}
+.brand span {
+  color: var(--muted); font-size: 0.7rem; font-weight: 500;
+  letter-spacing: 0.06em; text-transform: uppercase; margin-top: 2px;
+}
+.spacer { flex: 1; }
+
+/* buttons (Bootstrap-like, NCAR blue) */
+button {
+  font: inherit; font-size: 0.85rem; font-weight: 500; line-height: 1.4;
+  padding: 5px 14px; border-radius: 6px; cursor: pointer;
+  background: var(--blue); color: var(--on-blue); border: 1px solid var(--blue);
+}
+button:hover { background: var(--blue-dark); border-color: var(--blue-dark); color: var(--on-blue); }
+button.secondary { background: transparent; color: var(--blue); }
+button.secondary:hover { background: var(--blue); color: var(--on-blue); }
+button:disabled, button:disabled:hover {
+  opacity: .45; cursor: default; background: transparent; color: var(--muted); border-color: var(--line-strong);
+}
+select {
+  font: inherit; font-size: 0.9rem; color: var(--fg); background: var(--card);
+  padding: 5px 10px; border: 1px solid var(--line-strong); border-radius: 6px;
+  max-width: 40vw;
+}
+select:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 25%, transparent); }
+
+.status { font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+.status::before { content: "\25CF  "; color: var(--muted); }
+.status.ok::before { color: var(--ok); }
+.status.down::before { color: var(--bad); }
+
+/* --- split --------------------------------------------------------------- */
+.split { flex: 1; display: flex; min-height: 0; }
+.lesson {
+  flex: 0 0 var(--split); overflow: auto; outline: none;
+  padding: 24px 36px 80px; background: var(--card);
+}
+.lesson > * { max-width: 860px; }
+.gutter { flex: 0 0 6px; cursor: col-resize; background: var(--line-strong); }
+.gutter:hover, .gutter.drag { background: var(--blue); }
+.term-pane { flex: 1; min-width: 0; background: var(--term-bg); padding: 8px 4px 8px 10px; border-top: 3px solid var(--yellow); }
+#term { height: 100%; }
+
+@media (max-width: 760px) {
+  .split { flex-direction: column; }
+  .lesson { flex: 0 0 55%; padding: 16px; }
+  .gutter { display: none; }
+}
+
+/* --- lesson content -------------------------------------------------------- */
+.lesson h1 { font-size: 1.9rem; font-weight: 600; line-height: 1.25; margin: 0 0 20px; color: var(--blue-dark); }
+.lesson h2 { font-size: 1.25rem; font-weight: 600; margin: 32px 0 12px; color: var(--blue-dark);
+             padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.lesson h3 { font-size: 1.05rem; font-weight: 600; margin: 24px 0 8px; color: var(--blue-dark); }
+.lesson strong { font-weight: 600; }
+.lesson img { max-width: 100%; }
+.lesson hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.lesson blockquote {
+  margin: 16px 0; padding: 10px 16px; color: var(--fg);
+  background: var(--sunken); border-left: 4px solid var(--blue-light); border-radius: 0 6px 6px 0;
+}
+.lesson blockquote > :first-child { margin-top: 0; }
+.lesson blockquote > :last-child { margin-bottom: 0; }
+.lesson table { border-collapse: collapse; font-size: 0.92rem; margin: 16px 0; }
+.lesson th, .lesson td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.lesson th { background: var(--sunken); color: var(--muted); font-weight: 600; font-size: 0.75rem;
+             letter-spacing: 0.05em; text-transform: uppercase; }
+.lesson code { font-family: var(--mono); font-size: 0.85rem; }
+.lesson :not(pre) > code {
+  background: var(--sunken); border: 1px solid var(--line); border-radius: 5px;
+  padding: 0.1rem 0.35rem; color: var(--blue-dark);
+}
+.muted { color: var(--muted); }
+
+/* code blocks: Run / Copy sit on a strip above the block */
+.codeblock { margin: 16px 0; border: 1px solid var(--line); border-left: 4px solid var(--blue);
+             border-radius: 6px; background: var(--sunken); overflow: hidden; }
+.codeblock.norun { border-left-color: var(--line-strong); }
+.codeblock .tools {
+  display: flex; align-items: center; gap: 6px; padding: 5px 8px 5px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.codeblock .lang { flex: 1; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.06em;
+                   text-transform: uppercase; color: var(--muted); }
+.codeblock .tools button { font-size: 0.78rem; padding: 2px 12px; }
+.codeblock .hint { font-size: 0.75rem; font-style: italic; color: var(--muted); margin-right: 4px; }
+.codeblock pre { margin: 0; padding: 12px 14px; overflow-x: auto; color: var(--fg); }
+
+/* :::check N */
+.check {
+  margin: 20px 0; padding: 14px 16px; border-radius: 8px;
+  background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--yellow);
+  box-shadow: var(--shadow);
+}
+.check.pass { border-left-color: var(--ok); }
+.check.fail { border-left-color: var(--bad); }
+.check .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.check .run-check:disabled { cursor: progress; }
+.check .badge { font-size: 0.8rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; }
+.check .badge:empty { display: none; }
+.check .badge.running { color: var(--muted); background: var(--sunken); }
+.check .badge.pass { color: var(--ok); background: var(--ok-bg); }
+.check .badge.fail { color: var(--bad); background: var(--bad-bg); }
+.check pre.out {
+  margin: 12px 0 0; max-height: 24em; overflow: auto; padding: 10px 12px;
+  background: var(--term-bg); color: #dfe7f2; border-radius: 6px;
+  font: 12px/1.45 var(--mono); white-space: pre-wrap;
+}
+.check pre.out:empty { display: none; }
+.ansi-red { color: #ff8a95; }
+.ansi-green { color: #6fd39a; }
+.ansi-yellow { color: var(--yellow); }
+.ansi-bold { font-weight: 700; }

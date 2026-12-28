@@ -1,5 +1,14 @@
 <%- kind = (defined?(proxy) && !proxy.to_s.strip.empty?) ? proxy.to_s.strip : nil -%>
-<%- if kind == "rnode" -%>
+<%# `mode` is written beside `proxy` by add-proxy-to-secret. Only the label
+    depends on it: a session from before it existed has no mode and gets the
+    VS Code label, which is what /rnode/ meant then. Not assigned to a local
+    called `mode`, which would shadow the value it is read from. %>
+<%- is_learn = defined?(mode) && mode.to_s.strip == "learn" -%>
+<%- if kind == "rnode" && is_learn -%>
+  <a class="btn btn-primary" target="_blank" href="/rnode/<%= host %>/<%= port %>/">
+    <i class="fa fa-book"></i> Connect to Learn
+  </a>
+<%- elsif kind == "rnode" -%>
   <a class="btn btn-primary" target="_blank" href="/rnode/<%= host %>/<%= port %>/">
     <i class="fa fa-code"></i> Connect to VS Code
   </a>
@@ -12,7 +21,7 @@
     <i class="fa fa-jupyter"></i> Connect to JupyterLab
   </a>
   <a class="btn btn-default" target="_blank" href="/rnode/<%= host %>/<%= port %>/">
-    <i class="fa fa-code"></i> Connect to VS Code
+    <i class="fa fa-code"></i> Connect to VS Code / Learn
   </a>
   <p class="help-block">
     This session could not report which editor it started, so both links are
