@@ -297,8 +297,6 @@ RUN set -eu; \
 
 COPY learn/ /opt/cirrus/learn/
 COPY --from=tools /out/xterm/ /opt/cirrus/learn/static/vendor/
-# Demo lessons for learn mode, used with CIRRUS_LEARN_DIR=/opt/cirrus/learn-demo.
-COPY learn-demo/ /opt/cirrus/learn-demo/
 
 # Holds every kernel to the session kubeconfig, as the prompt hook does for
 # terminals. See the file.
@@ -429,9 +427,6 @@ RUN printf '\n# CIRRUS workshop environment (interactive non-login shells)\nif [
       >> /etc/bash.bashrc
 
 COPY --chmod=0755 bin/ /usr/local/bin/
-
-# Per-lab cirrus-check modules (lab<N>.sh). Sourced, not executed.
-COPY --chmod=0644 labs/ /opt/cirrus/labs/
 
 # --------------------------------------------------------------------------
 # Resolved versions, recorded once at build time. cirrus-versions prints this

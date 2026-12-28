@@ -111,7 +111,7 @@ in the Dockerfile exist for local testing and CI only.
 | `CIRRUS_CONTENT_BRANCH` | `main` | branch of it to pull |
 | `CIRRUS_START_PAGE` | `README.md` | the main page, relative to `CIRRUS_WORKDIR` |
 | `CIRRUS_PULL_CONTENT` | `1` | `0` skips the pull and leaves `CIRRUS_WORKDIR` alone |
-| `CIRRUS_LEARN_DIR` | `$CIRRUS_WORKDIR` | `learn` mode only: where the lessons (notebooks and Markdown) are read from. `/opt/cirrus/learn-demo` shows the demo lessons |
+| `CIRRUS_LEARN_DIR` | `$CIRRUS_WORKDIR` | `learn` mode only: where the lessons (notebooks and Markdown) are read from |
 | `IMG` | unset | the session's own image, which the lessons deploy. The notebooks' setup cell works it out with kubectl when it is unset; `submit.yml.erb` sets it for `learn` mode |
 
 `CIRRUS_KUBECONFIG_SRC` has no `ENV` default in the Dockerfile because it
@@ -643,23 +643,11 @@ The check's output is streamed back as it runs. The first kubectl call of a
 session may be a device-code sign-in, and streaming means that prompt shows up
 in the lesson pane while it waits, instead of after the 300 s timeout.
 
-**Demo.** `learn-demo/` (installed at `/opt/cirrus/learn-demo`) holds a start
-page and two lessons that exercise all of the above, and `labs/lab90.sh` is the
-matching `cirrus-check 90` hook. It checks for a file that lesson 2 has you
-create, so it passes or fails on the lesson's own step and not on the state of
-the cluster. 90 keeps it clear of the real lab numbers. Set
-`CIRRUS_LEARN_DIR=/opt/cirrus/learn-demo` to use them in place of the material.
-
 ```bash
 # locally, at http://localhost:8888/, with the real material
 docker run --rm -p 8888:8080 --user 54321:54321 -e HOME=/tmp/cirrus/home \
   -e CIRRUS_CONTENT_REPO=https://github.com/NicholasCote/cirrus-intro-content \
   -e CIRRUS_SKIP_CLUSTER_CHECKS=1 cirrus-workshop:dev learn
-
-# the demo lessons instead
-docker run --rm -p 8888:8080 --user 54321:54321 -e HOME=/tmp/cirrus/home \
-  -e CIRRUS_LEARN_DIR=/opt/cirrus/learn-demo -e CIRRUS_SKIP_CLUSTER_CHECKS=1 \
-  cirrus-workshop:dev learn
 ```
 
 The lessons' code is bash (`%%bash` cells), and the terminal is the user's
@@ -757,8 +745,8 @@ lab_checks() {
 `cirrus-check 3` runs the environment checks and then that file. A lab number
 with no module installed is a failure, not a silent pass.
 
-The modules live in `labs/` in this directory and are installed to
-`/opt/cirrus/labs/`. Only the learn-mode demo's `lab90.sh` is there so far.
+None exist yet. When they do, add a `labs/` directory here and a
+`COPY --chmod=0644 labs/ /opt/cirrus/labs/` line to the Dockerfile.
 
 ## Vulnerability scanning
 

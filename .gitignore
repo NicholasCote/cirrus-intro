@@ -3,3 +3,6 @@
 
 # Vendored into the image at build time (Dockerfile, tools stage); never committed.
 cirrus-workshop-image/learn/static/vendor/
+
+# Python bytecode
+__pycache__/
