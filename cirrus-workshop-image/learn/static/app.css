@@ -95,6 +95,8 @@ select:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px c
 .status::before { content: "\25CF  "; color: var(--muted); }
 .status.ok::before { color: var(--ok); }
 .status.down::before { color: var(--bad); }
+.status.note { color: var(--blue); }
+.status.note::before { content: ""; }
 
 /* --- split --------------------------------------------------------------- */
 .split { flex: 1; display: flex; min-height: 0; }

@@ -28,6 +28,7 @@ ARG MARKDOWN_IT_VERSION=4.4.0
 ARG NH3_VERSION=0.3.8
 ARG XTERM_VERSION=6.0.0
 ARG XTERM_FIT_VERSION=0.11.0
+ARG XTERM_WEB_LINKS_VERSION=0.12.0
 
 ARG EXT_YAML_VERSION=1.25.2026081408
 ARG EXT_K8S_VERSION=1.4.1
@@ -54,6 +55,7 @@ ARG YQ_VERSION
 ARG CODE_SERVER_VERSION
 ARG XTERM_VERSION
 ARG XTERM_FIT_VERSION
+ARG XTERM_WEB_LINKS_VERSION
 
 ARG TARGETARCH=amd64
 
@@ -104,15 +106,19 @@ RUN set -eu; \
     curl -fsSL -o code-server.tgz "https://github.com/coder/code-server/releases/download/v${CODE_SERVER_VERSION}/code-server-${CODE_SERVER_VERSION}-linux-${TARGETARCH}.tar.gz"; \
     tar -xzf code-server.tgz -C /out/code-server --strip-components=1
 
-# xterm.js and its fit addon for learn mode, from the npm registry tarballs. The
-# UMD builds, so the page needs no bundler: they define Terminal and FitAddon.
+# xterm.js and its fit and web-links addons for learn mode, from the npm
+# registry tarballs. The UMD builds, so the page needs no bundler: they define
+# Terminal, FitAddon and WebLinksAddon.
 RUN set -eu; \
-    mkdir -p /out/xterm xterm fit; \
+    mkdir -p /out/xterm xterm fit links; \
     curl -fsSL "https://registry.npmjs.org/@xterm/xterm/-/xterm-${XTERM_VERSION}.tgz" | tar -xz -C xterm --strip-components=1; \
     curl -fsSL "https://registry.npmjs.org/@xterm/addon-fit/-/addon-fit-${XTERM_FIT_VERSION}.tgz" | tar -xz -C fit --strip-components=1; \
     install -m 0644 xterm/lib/xterm.js xterm/css/xterm.css fit/lib/addon-fit.js /out/xterm/; \
     install -m 0644 xterm/package.json /out/xterm/xterm.package.json; \
-    install -m 0644 fit/package.json /out/xterm/addon-fit.package.json
+    install -m 0644 fit/package.json /out/xterm/addon-fit.package.json; \
+    curl -fsSL "https://registry.npmjs.org/@xterm/addon-web-links/-/addon-web-links-${XTERM_WEB_LINKS_VERSION}.tgz" | tar -xz -C links --strip-components=1; \
+    install -m 0644 links/lib/addon-web-links.js /out/xterm/; \
+    install -m 0644 links/package.json /out/xterm/addon-web-links.package.json
 
 # ==========================================================================
 # pet -- built from source because nothing ships it for code-server.
@@ -170,6 +176,7 @@ ARG MARKDOWN_IT_VERSION
 ARG NH3_VERSION
 ARG XTERM_VERSION
 ARG XTERM_FIT_VERSION
+ARG XTERM_WEB_LINKS_VERSION
 ARG EXT_YAML_VERSION
 ARG EXT_K8S_VERSION
 ARG EXT_JUPYTER_VERSION
@@ -456,6 +463,7 @@ RUN set -eu; \
       printf 'learn:nh3\t%s\n'            "${NH3_VERSION}"; \
       printf 'learn:xterm\t%s\n'          "${XTERM_VERSION}"; \
       printf 'learn:addon-fit\t%s\n'      "${XTERM_FIT_VERSION}"; \
+      printf 'learn:addon-web-links\t%s\n' "${XTERM_WEB_LINKS_VERSION}"; \
       printf 'ext:redhat.vscode-yaml\t%s\n' "${EXT_YAML_VERSION}"; \
       printf 'ext:ms-kubernetes-tools.vscode-kubernetes-tools\t%s\n' "${EXT_K8S_VERSION}"; \
       printf 'ext:ms-python.python\t%s\n' "${EXT_PYTHON_VERSION}"; \

@@ -575,7 +575,21 @@ the websocket:
 - After `exit`, the next key starts a new shell.
 
 The device-code sign-in prompt from kubectl appears in this terminal like any
-other output.
+other output. URLs in the output are links (xterm's web-links addon), so the
+sign-in page is one click away.
+
+The clipboard keys follow the browser's conventions rather than a terminal's,
+since copying the device code out is the first thing anyone does:
+
+| key | does |
+| --- | --- |
+| `Ctrl+C` | copy the selection. Never sent to the shell |
+| `Ctrl+V` | paste, as a bracketed paste |
+| `Ctrl+Shift+C` | interrupt: sends `^C` to the running command |
+
+Cmd+C and Cmd+V on a Mac are the browser's own and are untouched. A lesson
+telling the reader to "press Ctrl-C" to stop something means `Ctrl+Shift+C`
+here.
 
 **Lessons.** The lessons are read from `$CIRRUS_LEARN_DIR`, which defaults to
 `$CIRRUS_WORKDIR`: the material nbgitpuller pulls, the same files the editors

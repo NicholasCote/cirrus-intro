@@ -31,15 +31,74 @@ const term = new Terminal({
 });
 const fit = new FitAddon.FitAddon();
 term.loadAddon(fit);
+// URLs in the output are links -- the kubectl device-code sign-in page above
+// all, which otherwise has to be selected and copied out by hand.
+term.loadAddon(new WebLinksAddon.WebLinksAddon((event, uri) => {
+  event.preventDefault();
+  window.open(uri, "_blank", "noopener");
+}));
 term.open($("#term"));
+
+// Clipboard keys, the way a browser page expects them rather than a terminal:
+//
+//   Ctrl+C          copy the selection (never sent to the shell)
+//   Ctrl+V          paste (as a bracketed paste, like the Run buttons)
+//   Ctrl+Shift+C    interrupt: sends ^C, what Ctrl+C does in a terminal
+//
+// Cmd+C / Cmd+V on a Mac are the browser's own and are left alone.
+term.attachCustomKeyEventHandler((e) => {
+  if (e.type !== "keydown" || !e.ctrlKey || e.altKey || e.metaKey) return true;
+  const key = e.key.toLowerCase();
+  if (key === "c" && e.shiftKey) {
+    e.preventDefault();            // Ctrl+Shift+C is also "inspect element"
+    send({ type: "input", data: "\x03" });
+    return false;
+  }
+  if (key === "c") {
+    e.preventDefault();
+    if (term.hasSelection()) {
+      copyText(term.getSelection());
+      flashStatus("copied");
+    } else {
+      flashStatus("nothing selected - Ctrl+Shift+C interrupts");
+    }
+    return false;
+  }
+  if (key === "v" && !e.shiftKey) {
+    // Not handled here and not prevented: the browser fires its paste event
+    // into xterm's textarea, and xterm pastes it (bracketed when the shell
+    // asks). Returning false only stops xterm sending ^V.
+    return false;
+  }
+  return true;
+});
 
 let ws = null;
 let retry = 0;
 const status = $("#status");
 
+let statusText = "connecting\u2026";
+let statusCls = "";
+let flashTimer = null;
+
 function setStatus(text, cls) {
+  statusText = text;
+  statusCls = cls || "";
+  if (!flashTimer) {
+    status.textContent = text;
+    status.className = "status " + statusCls;
+  }
+}
+
+// A short message in the status slot, then back to the connection state.
+function flashStatus(text) {
+  clearTimeout(flashTimer);
   status.textContent = text;
-  status.className = "status " + (cls || "");
+  status.className = "status note";
+  flashTimer = setTimeout(() => {
+    flashTimer = null;
+    setStatus(statusText, statusCls);
+  }, 1800);
 }
 
 function send(msg) {
@@ -211,7 +270,7 @@ function button(label, cls, onClick) {
   return b;
 }
 
-async function copyText(text, btn) {
+async function copyText(text, btn = null) {
   try {
     await navigator.clipboard.writeText(text);
   } catch (_) {
@@ -222,7 +281,9 @@ async function copyText(text, btn) {
     ta.select();
     document.execCommand("copy");
     ta.remove();
+    term.focus();
   }
+  if (!btn) return;
   const old = btn.textContent;
   btn.textContent = "Copied";
   setTimeout(() => { btn.textContent = old; }, 1200);

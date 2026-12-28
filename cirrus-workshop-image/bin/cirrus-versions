@@ -38,7 +38,7 @@ tool_version_cmd() {
         ext:*)       ls -1 "${CIRRUS_SYS_EXTENSIONS_DIR:-/opt/cirrus/code-server-extensions}" 2>/dev/null | tr 'A-Z' 'a-z' ;;
         # learn mode: its own venv, and the xterm.js it serves -- whose builds
         # carry no version, so the package.json is kept beside them.
-        learn:xterm|learn:addon-fit)
+        learn:xterm|learn:addon-fit|learn:addon-web-links)
                      jq -r .version "/opt/cirrus/learn/static/vendor/${1#learn:}.package.json" 2>/dev/null ;;
         learn:*)     /opt/cirrus/learn-venv/bin/python -c "import importlib.metadata as m; print(m.version('${1#learn:}'))" 2>/dev/null ;;
         *)           python -c "import importlib.metadata as m; print(m.version('$1'))" 2>/dev/null ;;
