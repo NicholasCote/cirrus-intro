@@ -110,10 +110,16 @@ select:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px c
 .term-pane { flex: 1; min-width: 0; background: var(--term-bg); padding: 8px 4px 8px 10px; border-top: 3px solid var(--yellow); }
 #term { height: 100%; }
 
+/* Stacked: the lesson on top, the terminal below. */
+.split.stacked { flex-direction: column; }
+.split.stacked .gutter { cursor: row-resize; }
+.split.stacked .term-pane { min-height: 0; }
+
 @media (max-width: 760px) {
   .split { flex-direction: column; }
   .lesson { flex: 0 0 55%; padding: 16px; }
   .gutter { display: none; }
+  #layout { display: none; }
 }
 
 /* --- lesson content -------------------------------------------------------- */

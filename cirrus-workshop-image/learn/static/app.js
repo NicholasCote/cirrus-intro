@@ -152,15 +152,36 @@ function runInTerminal(text) {
 }
 
 // ---------------------------------------------------------------------------
-// Draggable split
+// Draggable split, side by side or stacked
 // ---------------------------------------------------------------------------
+// The layout and each layout's own split size are remembered per browser.
 (() => {
   const gutter = $("#gutter");
   const split = $("#split");
-  try {
-    const saved = localStorage.getItem("cirrus-learn-split");
-    if (saved) document.documentElement.style.setProperty("--split", saved);
-  } catch (_) { /* storage unavailable */ }
+  const button = $("#layout");
+  const root = document.documentElement.style;
+  const load = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* storage unavailable */ } };
+  const stacked = () => split.classList.contains("stacked");
+  const sizeKey = () => (stacked() ? "cirrus-learn-split-stacked" : "cirrus-learn-split");
+
+  function apply(isStacked) {
+    split.classList.toggle("stacked", isStacked);
+    gutter.setAttribute("aria-orientation", isStacked ? "horizontal" : "vertical");
+    button.textContent = isStacked ? "Side by side" : "Stack panes";
+    button.title = isStacked ? "Put the terminal beside the lesson" : "Put the terminal below the lesson";
+    const saved = load(sizeKey());
+    if (saved) root.setProperty("--split", saved);
+    else root.removeProperty("--split");
+  }
+
+  apply(load("cirrus-learn-layout") === "stacked");
+  button.addEventListener("click", () => {
+    apply(!stacked());
+    save("cirrus-learn-layout", stacked() ? "stacked" : "side");
+    term.focus();
+  });
+
   gutter.addEventListener("pointerdown", (e) => {
     gutter.setPointerCapture(e.pointerId);
     gutter.classList.add("drag");
@@ -168,16 +189,14 @@ function runInTerminal(text) {
   gutter.addEventListener("pointermove", (e) => {
     if (!gutter.hasPointerCapture(e.pointerId)) return;
     const r = split.getBoundingClientRect();
-    const pct = Math.max(20, Math.min(80, ((e.clientX - r.left) / r.width) * 100));
-    document.documentElement.style.setProperty("--split", pct.toFixed(1) + "%");
+    const frac = stacked() ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
+    const pct = Math.max(20, Math.min(80, frac * 100));
+    root.setProperty("--split", pct.toFixed(1) + "%");
   });
   gutter.addEventListener("pointerup", (e) => {
     gutter.releasePointerCapture(e.pointerId);
     gutter.classList.remove("drag");
-    try {
-      localStorage.setItem("cirrus-learn-split",
-        getComputedStyle(document.documentElement).getPropertyValue("--split").trim());
-    } catch (_) { /* storage unavailable */ }
+    save(sizeKey(), getComputedStyle(document.documentElement).getPropertyValue("--split").trim());
   });
 })();
 

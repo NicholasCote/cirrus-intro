@@ -554,13 +554,16 @@ changes: nss_wrapper, home isolation, the content pull, `cirrus-kubeconfig-init`
 `/opt/cirrus/learn-venv` so none of it ends up in the notebook kernel's
 environment) on `0.0.0.0:$CIRRUS_PORT`.
 
-The page shows the lesson on the left and a terminal on the right. The terminal
+The page shows the lesson on the left and a terminal on the right, or the
+lesson above the terminal: the **Stack panes / Side by side** button switches
+between the two. The bar between them drags to resize. The layout and each
+layout's size are remembered in the browser's local storage. The terminal
 is xterm.js, vendored into `static/vendor/` at build time, talking to a pty in
 the container over a websocket.
 
 **Proxy.** It is served through `/rnode/`, which strips the prefix. Every URL the
 page uses (`static/…`, `api/…`, `ws/term`) is relative with no leading slash, and
-the page switches lessons with the fragment (`#lesson=02-check.md&at=anchor`), so
+the page switches lessons with the fragment (`#lesson=02-kubernetes.ipynb&at=anchor`), so
 it never moves below the prefix root. It works under any prefix as a result.
 `CIRRUS_BASE_URL` plays no part, and there is no init container for this mode.
 
